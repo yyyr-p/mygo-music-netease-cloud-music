@@ -8,6 +8,10 @@ import type { Params } from "./types.js";
 import { check, fail, transient, tr } from "./utils.js";
 import { encodeWeapi } from "./weapi.js";
 
+// Errors thrown before NetEase answered at all, such as a refused connection,
+// a failed handshake or the timeout.
+const unreachable = new WeakSet<object>();
+
 export async function request<T extends ApiStatus>(
   url: string,
   options: RequestInit,
@@ -16,7 +20,13 @@ export async function request<T extends ApiStatus>(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 18000);
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal, redirect: "error" });
+    let response: Response;
+    try {
+      response = await fetch(url, { ...options, signal: controller.signal, redirect: "error" });
+    } catch (error) {
+      if (error instanceof Object) unreachable.add(error);
+      throw error;
+    }
     if (!response.ok)
       throw fail(
         "",
@@ -117,6 +127,12 @@ export function deviceID() {
   return device;
 }
 
+// Some networks cannot reach the interfacepc node their DNS picks, while
+// music.163.com serves the same EAPI routes. A host that fails to connect hands
+// the request to the other one, and the host that answered is kept for later
+// requests.
+let eapiHost = EAPI;
+
 export async function eapi<T = object>(path: string, data: Params = {}, allowed = [200]) {
   const cookies = load("cookies", {});
   const header: Record<string, string> = {
@@ -137,7 +153,7 @@ export async function eapi<T = object>(path: string, data: Params = {}, allowed 
   const digest = host.crypto.md5(`nobody${path}use${text}md5forencrypt`);
   const plain = `${path}-36cd479b6b5-${text}-36cd479b6b5-${digest}`;
   const params = host.crypto.aesEcbEncrypt(EAPI_KEY, plain).toUpperCase();
-  const result = await request<ApiStatus & T>(EAPI + path.replace(/^\/api\//, "/eapi/"), {
+  const options: RequestInit = {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -147,6 +163,19 @@ export async function eapi<T = object>(path: string, data: Params = {}, allowed 
         .join("; "),
     },
     body: new URLSearchParams({ params }).toString(),
-  });
+  };
+  const route = path.replace(/^\/api\//, "/eapi/");
+  const generation = session.epoch;
+  const first = eapiHost;
+  let result: ApiStatus & T;
+  try {
+    result = await request<ApiStatus & T>(first + route, options, generation);
+  } catch (error) {
+    if (!(error instanceof Object && unreachable.has(error))) throw error;
+    const other = first === EAPI ? SITE : EAPI;
+    console.log(`NetEase: ${first} unreachable, trying ${other}`);
+    result = await request<ApiStatus & T>(other + route, options, generation);
+    eapiHost = other;
+  }
   return check(result, path, allowed);
 }

@@ -84,6 +84,40 @@ test("account distinguishes network failures from expired authentication", async
   assert.equal(expired.state.has("account"), false);
 });
 
+// Some networks reset every connection to interfacepc.music.163.com, which
+// made sign-in fail with "fetch failed" although music.163.com still worked.
+test("EAPI moves to music.163.com when interfacepc cannot be reached", async () => {
+  const hosts: string[] = [];
+  const h = await harness(
+    ({ path, url }) => {
+      if (url.pathname.startsWith("/eapi/")) hosts.push(url.host);
+      if (url.host === "interfacepc.music.163.com") throw new TypeError("fetch failed");
+      if (path.endsWith("/unikey")) return { unikey: "qr-key" };
+      if (path.endsWith("/client/login"))
+        return Response.json(
+          { code: 803 },
+          { headers: { "set-cookie": "MUSIC_U=confirmed; Path=/; HttpOnly" } },
+        );
+      if (path.endsWith("/account/get")) return { profile: { userId: 7, nickname: "Person" } };
+    },
+    { fastLogin: true },
+  );
+  assert.equal((await h.plugin.signIn()).id, "7");
+  assert.equal(h.prompts[0].qr, "https://music.163.com/login?codekey=qr-key");
+  assert.deepEqual(hosts, ["interfacepc.music.163.com", "music.163.com", "music.163.com"]);
+});
+
+// Only a connection failure changes host: an answer from NetEase stands.
+test("EAPI keeps interfacepc when NetEase answers with an error", async () => {
+  const hosts: string[] = [];
+  const h = await harness(({ url }) => {
+    hosts.push(url.host);
+    return new Response("", { status: 503 });
+  });
+  await assert.rejects(h.plugin.signIn(), /HTTP 503/);
+  assert.deepEqual(hosts, ["interfacepc.music.163.com"]);
+});
+
 // Search must preserve result order and replace inaccurate web privileges with account-aware details.
 test("search hydrates privileges, preserves order and computes pagination", async () => {
   const h = await harness(({ path, params }) => {
@@ -545,18 +579,20 @@ test("concurrent liked refreshes and hearts share the fresh request instead of o
 });
 
 test("a failed liked refresh is reported and can be retried", async () => {
-  let reads = 0;
+  let reads = 0,
+    offline = false;
   const h = await harness(
     ({ path, params }) => {
       if (path === "/api/v3/song/detail") return songDetails(params);
-      if (++reads === 1) return { ids: [1] };
-      if (reads === 2) throw new Error("offline");
-      return { ids: [2] };
+      if (offline) throw new Error("offline");
+      return { ids: [++reads] };
     },
     { signedIn: true },
   );
   await h.plugin.liked();
+  offline = true;
   await assert.rejects(h.plugin.liked(), /offline/);
+  offline = false;
   assert.deepEqual(
     (await h.plugin.liked()).tracks.map((t) => t.id),
     ["2"],
