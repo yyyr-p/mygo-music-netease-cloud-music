@@ -32,6 +32,9 @@ export interface ServiceAlbum {
   id?: ID;
   name?: string;
   picUrl?: string;
+  blurPicUrl?: string;
+  pic_str?: string;
+  pic?: ID;
   artists?: ServiceArtist[];
   artist?: ServiceArtist;
   publishTime?: number;
@@ -129,4 +132,25 @@ export interface SearchData {
   playlistCount?: number;
   djRadios?: ServiceShow[];
   djRadiosCount?: number;
+}
+export interface ServiceCloudSong {
+  songId?: ID;
+  songName?: string;
+  artist?: string;
+  album?: string;
+  fileName?: string;
+  bitrate?: number;
+  fileSize?: number;
+  addTime?: number;
+  cover?: ID;
+  coverId?: string;
+  picUrl?: string;
+  simpleSong?: ServiceSong;
+}
+export interface ServiceCloudResponse {
+  data?: ServiceCloudSong[];
+  count?: number;
+  hasMore?: boolean;
+  size?: string | number;
+  maxSize?: string | number;
 }

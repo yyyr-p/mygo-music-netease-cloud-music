@@ -103,5 +103,9 @@
   "Unsupported audio format: {type}": "不支持的音频格式：{type}",
   "Following {following} · Followers {followers}": "{following} 关注 · {followers} 粉丝",
   "{name} · {likes} likes": "{name} · {likes} 赞",
-  "Recommended": "推荐"
+  "Recommended": "推荐",
+  "Music Cloud": "音乐云盘",
+  "No cloud songs yet": "云盘暂无歌曲",
+  "NetEase did not return a valid cloud list": "网易云未返回有效的云盘列表",
+  "NetEase did not return a complete cloud list": "网易云未返回完整的云盘列表"
 }

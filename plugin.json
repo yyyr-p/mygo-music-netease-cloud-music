@@ -23,6 +23,7 @@
     { "title": "Daily Recommendations", "page": "daily", "icon": "calendar" },
     { "title": "Personal FM", "builtin": "stations", "icon": "radio" },
     { "title": "Charts", "page": "charts", "icon": "chart" },
-    { "title": "Podcasts", "page": "podcasts", "icon": "podcast" }
+    { "title": "Podcasts", "page": "podcasts", "icon": "podcast" },
+    { "title": "Music Cloud", "page": "cloud", "icon": "note" }
   ]
 }
