@@ -133,7 +133,7 @@ export interface SearchData {
   djRadios?: ServiceShow[];
   djRadiosCount?: number;
 }
-export interface ServiceCloudSong {
+export interface ServiceDriveSong {
   songId?: ID;
   songName?: string;
   artist?: string;
@@ -147,8 +147,8 @@ export interface ServiceCloudSong {
   picUrl?: string;
   simpleSong?: ServiceSong;
 }
-export interface ServiceCloudResponse {
-  data?: ServiceCloudSong[];
+export interface ServiceDriveResponse {
+  data?: ServiceDriveSong[];
   count?: number;
   hasMore?: boolean;
   size?: string | number;

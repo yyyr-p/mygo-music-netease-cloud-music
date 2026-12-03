@@ -11,7 +11,7 @@ import {
   followedArtists,
   savedAlbums,
 } from "./catalog.js";
-import { cloudPage } from "./cloud.js";
+import { drivePage } from "./drive.js";
 import { ARTIST_PAGE, PAGE } from "./constants.js";
 import { charts, daily, dailyBlurb, pickedForYou, recommendedPlaylists } from "./discovery.js";
 import { toPlaylist, toShow, trackIdentity } from "./models.js";
@@ -75,7 +75,7 @@ export async function browse({ page }: { page: string }): Promise<Browse> {
   }
   if (name === "recent")
     return { title: tr("Recently Played"), sections: [{ tracks: await recent() }] };
-  if (name === "cloud") return cloudPage(offset);
+  if (name === "drive") return drivePage(offset);
   if (name === "saved-albums") {
     const result = await savedAlbums({ offset });
     return {

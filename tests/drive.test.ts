@@ -8,14 +8,14 @@ import { harness, present, song } from "./harness.ts";
 
 const DEFAULT_PLACEHOLDER = "http://p3.music.126.net/UeTuwE7pvjBpypWLudqukA==/3132508627578625.jpg";
 
-// Signed-out listeners must be prompted to sign in before calling the cloud endpoint.
-test("music cloud requires sign-in without sending any network request", async () => {
+// Signed-out listeners must be prompted to sign in before calling the Music Drive endpoint.
+test("Music Drive requires sign-in without sending any network request", async () => {
   const h = await harness(() => assert.fail("Unexpected network request"));
-  await assert.rejects(h.plugin.browse({ page: "cloud" }), { code: "signIn" });
+  await assert.rejects(h.plugin.browse({ page: "drive" }), { code: "signIn" });
 });
 
-// Cloud tracks keep direct CDN covers, derive covers from coverId/pic_str, and stay playable.
-test("music cloud resolves direct covers, coverId covers and cloud fallback metadata", async () => {
+// Music Drive tracks keep direct CDN covers, derive covers from coverId/pic_str, and stay playable.
+test("Music Drive resolves direct covers, coverId covers and Music Drive fallback metadata", async () => {
   const h = await harness(
     ({ path, params }) => {
       assert.equal(path, "/api/v1/cloud/get");
@@ -73,8 +73,8 @@ test("music cloud resolves direct covers, coverId covers and cloud fallback meta
     { signedIn: true },
   );
 
-  const page = await h.plugin.browse({ page: "cloud" });
-  assert.equal(page.title, "Music Cloud");
+  const page = await h.plugin.browse({ page: "drive" });
+  assert.equal(page.title, "Music Drive");
   assert.equal(page.subtitle, "3 songs");
   assert.equal(
     page.imageUrl,
@@ -109,7 +109,7 @@ test("music cloud resolves direct covers, coverId covers and cloud fallback meta
 
 // Matched tracks missing covers in /api/v1/cloud/get hydrate covers via /api/v3/song/detail,
 // while private unmatched tracks stay visible and playable.
-test("music cloud hydrates missing album covers from song detail without dropping private tracks", async () => {
+test("Music Drive hydrates missing album covers from song detail without dropping private tracks", async () => {
   const h = await harness(
     ({ path, params }) => {
       if (path === "/api/v1/cloud/get") {
@@ -120,7 +120,7 @@ test("music cloud hydrates missing album covers from song detail without droppin
             {
               songId: 201,
               songName: "Matched Without Cover",
-              artist: "Cloud Artist",
+              artist: "Drive Artist",
               album: "",
               simpleSong: { id: 201, fee: 1, dt: 0, al: { id: 0, picUrl: DEFAULT_PLACEHOLDER } },
             },
@@ -160,7 +160,7 @@ test("music cloud hydrates missing album covers from song detail without droppin
     { signedIn: true },
   );
 
-  const page = await h.plugin.browse({ page: "cloud" });
+  const page = await h.plugin.browse({ page: "drive" });
   const tracks = present(page.sections[0].tracks);
   assert.equal(tracks.length, 2);
   assert.equal(
@@ -170,7 +170,7 @@ test("music cloud hydrates missing album covers from song detail without droppin
   assert.equal(tracks[0].album.id, "88");
   assert.equal(tracks[0].album.name, "Catalog Album");
   assert.equal(tracks[0].duration, 240000);
-  // Cloud ownership keeps the track playable even if catalog privilege says unavailable.
+  // Music Drive ownership keeps the track playable even if catalog privilege says unavailable.
   assert.equal(tracks[0].unavailable, false);
   assert.equal(tracks[1].id, "202");
   assert.equal(tracks[1].name, "Unmatched Private");
@@ -179,8 +179,8 @@ test("music cloud hydrates missing album covers from song detail without droppin
   assert.equal(page.imageUrl, tracks[0].album.imageUrl);
 });
 
-// Detail hydration failure must not break the cloud page.
-test("music cloud falls back cleanly when cover hydration fails", async () => {
+// Detail hydration failure must not break the Music Drive page.
+test("Music Drive falls back cleanly when cover hydration fails", async () => {
   const h = await harness(
     ({ path }) => {
       if (path === "/api/v1/cloud/get") {
@@ -195,7 +195,7 @@ test("music cloud falls back cleanly when cover hydration fails", async () => {
     { signedIn: true },
   );
 
-  const page = await h.plugin.browse({ page: "cloud" });
+  const page = await h.plugin.browse({ page: "drive" });
   assert.deepEqual(
     present(page.sections[0].tracks).map((t) => t.id),
     ["301"],
@@ -203,7 +203,7 @@ test("music cloud falls back cleanly when cover hydration fails", async () => {
 });
 
 // Pagination advances by returned count and rejects invalid or stagnant payloads.
-test("music cloud paginates and rejects invalid or empty-continuation responses", async () => {
+test("Music Drive paginates and rejects invalid or empty-continuation responses", async () => {
   const h = await harness(
     ({ path, params }) => {
       if (path !== "/api/v1/cloud/get") return { songs: [], privileges: [] };
@@ -242,10 +242,10 @@ test("music cloud paginates and rejects invalid or empty-continuation responses"
     { signedIn: true },
   );
 
-  const first = await h.plugin.browse({ page: "cloud" });
+  const first = await h.plugin.browse({ page: "drive" });
   assert.equal(first.sections.length, 2);
   const nextLink = present(first.sections[1].links)[0];
-  assert.equal(nextLink.page, "cloud?offset=2");
+  assert.equal(nextLink.page, "drive?offset=2");
 
   const second = await h.plugin.browse({ page: nextLink.page });
   assert.equal(second.sections.length, 1);
@@ -255,14 +255,14 @@ test("music cloud paginates and rejects invalid or empty-continuation responses"
   );
 
   const badList = await harness(() => ({}), { signedIn: true });
-  await assert.rejects(badList.plugin.browse({ page: "cloud" }), /valid cloud list/);
+  await assert.rejects(badList.plugin.browse({ page: "drive" }), /valid Music Drive list/);
 
   const stagnant = await harness(() => ({ data: [], hasMore: true }), { signedIn: true });
-  await assert.rejects(stagnant.plugin.browse({ page: "cloud" }), /complete cloud list/);
+  await assert.rejects(stagnant.plugin.browse({ page: "drive" }), /complete Music Drive list/);
 });
 
-// Logout during an in-flight cloud request must discard results from the previous account.
-test("logout invalidates in-flight music cloud requests", async () => {
+// Logout during an in-flight Music Drive request must discard results from the previous account.
+test("logout invalidates in-flight Music Drive requests", async () => {
   let release!: () => void;
   let ready!: () => void;
   const waiting = new Promise<void>((resolve) => {
@@ -280,7 +280,7 @@ test("logout invalidates in-flight music cloud requests", async () => {
     { signedIn: true },
   );
 
-  const pending = h.plugin.browse({ page: "cloud" });
+  const pending = h.plugin.browse({ page: "drive" });
   await waiting;
   await h.plugin.signOut();
   release();
