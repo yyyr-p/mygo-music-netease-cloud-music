@@ -12,7 +12,7 @@ import type { Artist, Browse, Track } from "./types.js";
 import { nextSection, picture, tr } from "./utils.js";
 
 const NETEASE_PIC_KEY = "3go8&$8*3*3h0k(2)2";
-const DEFAULT_CLOUD_PIC_ID = "3132508627578625";
+const DEFAULT_CLOUD_PIC_IDS = new Set(["3132508627578625", "109951171180358170"]);
 const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 function hexToBase64(hex: string): string {
@@ -49,19 +49,23 @@ export function neteasePicUrl(picId: unknown): string {
 }
 
 function isRealCover(url?: string): boolean {
-  return Boolean(url) && !url!.includes(`/${DEFAULT_CLOUD_PIC_ID}.`);
+  if (!url) return false;
+  for (const picId of DEFAULT_CLOUD_PIC_IDS) {
+    if (url.includes(`/${picId}.`)) return false;
+  }
+  return true;
 }
 
 function cloudPicId(entry: ServiceCloudSong): string {
   const album = entry.simpleSong?.al || entry.simpleSong?.album;
   for (const candidate of [entry.coverId, entry.cover, album?.pic_str, album?.pic]) {
     const raw = String(candidate ?? "").trim();
-    if (/^[1-9]\d*$/.test(raw) && raw !== DEFAULT_CLOUD_PIC_ID) return raw;
+    if (/^[1-9]\d*$/.test(raw) && !DEFAULT_CLOUD_PIC_IDS.has(raw)) return raw;
   }
   return "";
 }
 
-function toCloudTrack(entry: ServiceCloudSong): { track: Track; needsCover: boolean } | null {
+function toCloudTrack(entry: ServiceCloudSong): { track: Track; needsDetail: boolean } | null {
   const song = entry.simpleSong;
   const rawId = entry.songId ?? song?.id;
   if (rawId === undefined || rawId === null || !/^[1-9]\d*$/.test(String(rawId))) return null;
@@ -94,7 +98,7 @@ function toCloudTrack(entry: ServiceCloudSong): { track: Track; needsCover: bool
     // Uploaded cloud tracks remain playable for the owner regardless of catalog fee/copyright.
     unavailable: false,
   };
-  return { track, needsCover: !isRealCover(album.imageUrl) };
+  return { track, needsDetail: !isRealCover(album.imageUrl) || !track.duration };
 }
 
 export async function cloudPage(offset = 0): Promise<Browse> {
@@ -110,19 +114,20 @@ export async function cloudPage(offset = 0): Promise<Browse> {
   const items = entries
     .map(toCloudTrack)
     .filter((item): item is NonNullable<typeof item> => item !== null);
-  const missingCoverIds = items.filter((item) => item.needsCover).map((item) => item.track.id);
+  const missingDetailIds = items.filter((item) => item.needsDetail).map((item) => item.track.id);
 
-  if (missingCoverIds.length) {
+  if (missingDetailIds.length) {
     try {
-      const hydrated = await details(missingCoverIds);
+      const hydrated = await details(missingDetailIds);
       if (generation !== session.epoch)
         throw new Error(tr("The account changed. Reload this page."));
       const byId = new Map(hydrated.map((t) => [t.id, t]));
-      for (const { track, needsCover } of items) {
-        if (!needsCover) continue;
+      for (const { track, needsDetail } of items) {
+        if (!needsDetail) continue;
         const detail = byId.get(track.id);
         if (!detail) continue;
-        if (isRealCover(detail.album.imageUrl)) track.album.imageUrl = detail.album.imageUrl;
+        if (!isRealCover(track.album.imageUrl) && isRealCover(detail.album.imageUrl))
+          track.album.imageUrl = detail.album.imageUrl;
         if (!track.album.id && detail.album.id) track.album.id = detail.album.id;
         if (!track.album.name && detail.album.name) track.album.name = detail.album.name;
         if (!track.artists.length && detail.artists.length) track.artists = detail.artists;

@@ -63,6 +63,7 @@ test("music cloud resolves direct covers, coverId covers and cloud fallback meta
             album: "Indie Album",
             simpleSong: {
               id: 103,
+              dt: 190000,
               al: { id: 0, pic_str: "109951165000000003" },
             },
           },
@@ -121,14 +122,19 @@ test("music cloud hydrates missing album covers from song detail without droppin
               songName: "Matched Without Cover",
               artist: "Cloud Artist",
               album: "",
-              simpleSong: { id: 201, fee: 1, al: { id: 0, picUrl: DEFAULT_PLACEHOLDER } },
+              simpleSong: { id: 201, fee: 1, dt: 0, al: { id: 0, picUrl: DEFAULT_PLACEHOLDER } },
             },
             {
               songId: 202,
               songName: "Unmatched Private",
               artist: "Self",
               album: "Home Recording",
-              simpleSong: { id: 202, fee: 0, al: {} },
+              simpleSong: {
+                id: 202,
+                fee: 0,
+                dt: 0,
+                al: { picUrl: "https://p2.music.126.net/placeholder/109951171180358170.jpg" },
+              },
             },
           ],
         };
